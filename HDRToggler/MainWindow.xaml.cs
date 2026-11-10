@@ -5,47 +5,37 @@ namespace HDRToggler;
 
 public partial class MainWindow : Window
 {
-    private List<HdrMonitor> _monitors;
-
-    public MainWindow(IEnumerable<HdrMonitor> monitors)
+    public MainWindow()
     {
         InitializeComponent();
-        _monitors = monitors.ToList();
-        MonitorList.ItemsSource = _monitors;
+        Refresh();
 
-        HdrService.StateChanged += OnExternalStateChanged;
-        Closed += (_, _) => HdrService.StateChanged -= OnExternalStateChanged;
+        HdrService.StateChanged += OnStateChanged;
+        Closed += (_, _) => HdrService.StateChanged -= OnStateChanged;
     }
 
-    // Called when another window triggers a toggle — re-query from Windows
-    private void OnExternalStateChanged(object? source)
+    private void OnStateChanged() => Dispatcher.InvokeAsync(Refresh);
+
+    private void Refresh()
     {
-        if (source == this) return;
-        Dispatcher.Invoke(() =>
-        {
-            _monitors = HdrService.GetMonitors();
-            MonitorList.ItemsSource = _monitors;
-        });
+        var monitors = App.BindMonitors(MonitorList);
+
+        EmptyText.Visibility = monitors.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        StatusDot.Fill = (System.Windows.Media.Brush)FindResource(
+            monitors.Any(m => m.HdrEnabled) ? "Accent" : "Hairline");
     }
 
-    private void Root_MouseDown(object sender, MouseButtonEventArgs e)
+    // Buttons swallow their own clicks, so anything arriving here is empty panel area.
+    private void Root_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
-        if (e.ChangedButton == MouseButton.Left && e.Source == Root && e.LeftButton == MouseButtonState.Pressed)
+        if (e.ButtonState == MouseButtonState.Pressed)
             DragMove();
     }
 
-    private void MonitorBox_Click(object sender, MouseButtonEventArgs e)
+    private void Monitor_Click(object sender, RoutedEventArgs e)
     {
-        e.Handled = true;
-        if (((FrameworkElement)sender).DataContext is not HdrMonitor monitor) return;
-
-        // Optimistic update — flip immediately without waiting for Windows
-        _monitors = _monitors
-            .Select(m => m.TargetId == monitor.TargetId ? m with { HdrEnabled = !m.HdrEnabled } : m)
-            .ToList();
-        MonitorList.ItemsSource = _monitors;
-
-        HdrService.ToggleHdr(monitor, source: this); // notifies other windows
+        if (((FrameworkElement)sender).DataContext is HdrMonitor monitor)
+            HdrService.ToggleHdr(monitor);
     }
 
     private void CloseButton_Click(object sender, RoutedEventArgs e) => Close();

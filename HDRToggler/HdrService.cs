@@ -7,7 +7,10 @@ public record struct HdrMonitor(
     NativeMethods.LUID AdapterId,
     uint TargetId,
     bool SupportsHdr,
-    bool HdrEnabled);
+    bool HdrEnabled)
+{
+    public string Status => HdrEnabled ? "HDR on" : "HDR off";
+}
 
 public static class HdrService
 {
@@ -15,8 +18,10 @@ public static class HdrService
     private static readonly uint AdvancedColorInfoSize = (uint)Marshal.SizeOf<NativeMethods.DISPLAYCONFIG_GET_ADVANCED_COLOR_INFO>();
     private static readonly uint AdvancedColorStateSize = (uint)Marshal.SizeOf<NativeMethods.DISPLAYCONFIG_SET_ADVANCED_COLOR_STATE>();
 
-    // Fired after a toggle; source = the object that triggered it (used to skip self-refresh)
-    public static event Action<object?>? StateChanged;
+    // Fired whenever HDR state may have changed; listeners re-query GetMonitors().
+    public static event Action? StateChanged;
+
+    public static void NotifyChanged() => StateChanged?.Invoke();
 
     public static List<HdrMonitor> GetMonitors()
     {
@@ -81,10 +86,24 @@ public static class HdrService
                 HdrEnabled:    colorReq.AdvancedColorEnabled));
         }
 
+        // Identical monitors report identical names; number them so they can be told apart.
+        var duplicates = result
+            .Select((monitor, index) => (monitor, index))
+            .GroupBy(x => x.monitor.FriendlyName)
+            .Where(g => g.Count() > 1)
+            .ToList();
+
+        foreach (var group in duplicates)
+        {
+            int n = 1;
+            foreach (var (monitor, index) in group)
+                result[index] = monitor with { FriendlyName = $"{monitor.FriendlyName} ({n++})" };
+        }
+
         return result;
     }
 
-    public static bool SetHdr(HdrMonitor monitor, bool enabled, object? source = null)
+    public static bool SetHdr(HdrMonitor monitor, bool enabled)
     {
         var req = new NativeMethods.DISPLAYCONFIG_SET_ADVANCED_COLOR_STATE
         {
@@ -98,13 +117,13 @@ public static class HdrService
             value = enabled ? 1u : 0u
         };
 
-        if (NativeMethods.DisplayConfigSetDeviceInfo(ref req) != NativeMethods.ERROR_SUCCESS)
-            return false;
+        bool ok = NativeMethods.DisplayConfigSetDeviceInfo(ref req) == NativeMethods.ERROR_SUCCESS;
 
-        StateChanged?.Invoke(source);
-        return true;
+        // Raised on failure too, so every window falls back to the real state.
+        StateChanged?.Invoke();
+        return ok;
     }
 
-    public static void ToggleHdr(HdrMonitor monitor, object? source = null)
-        => SetHdr(monitor, !monitor.HdrEnabled, source);
+    public static void ToggleHdr(HdrMonitor monitor)
+        => SetHdr(monitor, !monitor.HdrEnabled);
 }

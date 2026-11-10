@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Windows;
 using System.Windows.Input;
 
@@ -5,34 +6,33 @@ namespace HDRToggler;
 
 public partial class TrayMenuWindow : Window
 {
+    // Transparent margin around the menu that holds its shadow (see the XAML).
+    private const double ShadowMargin = 20;
+
     private readonly Action _onExit;
-    private List<HdrMonitor> _monitors;
+    private System.Drawing.Point _cursorSnapshot;
     private bool _closing;
 
     public TrayMenuWindow(Action onExit)
     {
         InitializeComponent();
         _onExit = onExit;
-        _monitors = HdrService.GetMonitors();
-        MonitorList.ItemsSource = _monitors;
+        Refresh();
 
-        HdrService.StateChanged += OnExternalStateChanged;
-        Closed += (_, _) => HdrService.StateChanged -= OnExternalStateChanged;
+        HdrService.StateChanged += OnStateChanged;
+        Closed += (_, _) => HdrService.StateChanged -= OnStateChanged;
     }
 
-    // Called when another window triggers a toggle — re-query from Windows
-    private void OnExternalStateChanged(object? source)
+    private void OnStateChanged() => Dispatcher.InvokeAsync(Refresh);
+
+    private void Refresh()
     {
-        if (source == this) return;
-        Dispatcher.Invoke(() =>
-        {
-            _monitors = HdrService.GetMonitors();
-            MonitorList.ItemsSource = _monitors;
-        });
+        var monitors = App.BindMonitors(MonitorList);
+        EmptyText.Visibility = monitors.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     /// <summary>
-    /// Snapshot cursor position now; actual repositioning happens in Loaded
+    /// Snapshot cursor position now; actual repositioning happens in OnContentRendered
     /// once the window has a PresentationSource and a real rendered size.
     /// </summary>
     public void ShowNearCursor()
@@ -46,8 +46,6 @@ public partial class TrayMenuWindow : Window
         Activate();
     }
 
-    private System.Drawing.Point _cursorSnapshot;
-
     protected override void OnContentRendered(EventArgs e)
     {
         base.OnContentRendered(e);
@@ -55,46 +53,56 @@ public partial class TrayMenuWindow : Window
         var source = PresentationSource.FromVisual(this);
         if (source?.CompositionTarget is null) return;
 
-        // TransformFromDevice converts physical device pixels → WPF logical units
+        // TransformFromDevice converts physical device pixels to WPF logical units
         var transform = source.CompositionTarget.TransformFromDevice;
 
         var cursor = _cursorSnapshot;
         var screen = System.Windows.Forms.Screen.FromPoint(cursor);
         var work   = screen.WorkingArea; // physical pixels, excludes taskbar
 
-        var curLogical  = transform.Transform(new System.Windows.Point(cursor.X, cursor.Y));
-        var workTopLeft = transform.Transform(new System.Windows.Point(work.Left, work.Top));
+        var curLogical   = transform.Transform(new System.Windows.Point(cursor.X, cursor.Y));
+        var workTopLeft  = transform.Transform(new System.Windows.Point(work.Left, work.Top));
         var workBotRight = transform.Transform(new System.Windows.Point(work.Right, work.Bottom));
 
         double w = ActualWidth;
         double h = ActualHeight;
 
-        // Prefer placing above & left of cursor
-        double x = curLogical.X - w;
-        double y = curLogical.Y - h - 8;
+        // Prefer placing the visible menu above and left of the cursor.
+        // The window is larger than the menu by ShadowMargin on every side.
+        double x = curLogical.X - w + ShadowMargin;
+        double y = curLogical.Y - h + ShadowMargin - 8;
 
-        Left = Math.Max(workTopLeft.X, Math.Min(x, workBotRight.X - w));
-        Top  = Math.Max(workTopLeft.Y, Math.Min(y, workBotRight.Y - h));
+        // Keep the visible menu inside the work area; only the shadow may spill over.
+        Left = Math.Max(workTopLeft.X - ShadowMargin, Math.Min(x, workBotRight.X - w + ShadowMargin));
+        Top  = Math.Max(workTopLeft.Y - ShadowMargin, Math.Min(y, workBotRight.Y - h + ShadowMargin));
     }
 
-    private void MonitorItem_Click(object sender, MouseButtonEventArgs e)
+    private void Monitor_Click(object sender, RoutedEventArgs e)
     {
-        if (((FrameworkElement)sender).DataContext is not HdrMonitor monitor) return;
-
-        // Optimistic update
-        _monitors = _monitors
-            .Select(m => m.TargetId == monitor.TargetId ? m with { HdrEnabled = !m.HdrEnabled } : m)
-            .ToList();
-        MonitorList.ItemsSource = _monitors;
-
-        HdrService.ToggleHdr(monitor, source: this);
+        if (((FrameworkElement)sender).DataContext is HdrMonitor monitor)
+            HdrService.ToggleHdr(monitor);
     }
 
-    private void ExitItem_Click(object sender, MouseButtonEventArgs e)
+    private void Exit_Click(object sender, RoutedEventArgs e)
     {
-        _closing = true;
         Close();
         _onExit();
+    }
+
+    private void Window_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key != Key.Escape) return;
+
+        // Handled, or the same key press goes on to close the main panel too.
+        e.Handled = true;
+        Close();
+    }
+
+    // Closing deactivates the window; calling Close() again from there would throw.
+    protected override void OnClosing(CancelEventArgs e)
+    {
+        _closing = true;
+        base.OnClosing(e);
     }
 
     private void Window_Deactivated(object sender, EventArgs e)
