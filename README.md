@@ -19,12 +19,11 @@ Existing tools like *Quick HDR* only support the primary monitor.
 ## Requirements
 
 - Windows 10 (version 1803+) or Windows 11
-- .NET 10 runtime
 - At least one HDR-capable monitor
 
 ## Usage
 
-Run `HDRToggler.exe`. The monitor panel opens immediately on launch.
+Download `HDRToggler.zip` from the [latest release](https://github.com/GiulioSamp/HDRToggler/releases/latest), unzip it and run `HDRToggler.exe`. The build is self-contained, so no .NET install is needed. The monitor panel opens immediately on launch.
 
 | Action | Result |
 |---|---|
