@@ -1,10 +1,12 @@
 # HDR Toggler
 
-A lightweight Windows system tray utility that lets you toggle HDR on and off **per monitor**.
+A tiny Windows system tray utility that lets you toggle HDR on and off **per monitor**.
+
+Now in the **Rust Treatment Edition**: rewritten from C#/WPF to Rust and raw Win32. A ~200 KB exe with no runtime, using about 3 MB of memory while it sits in the tray.
 
 ## The problem
 
-Windows 10 and 11 Xbox Gamebar button combo (Win+Alt+B) only allow toggling HDR globally, if you enable it, it turns on for every display at once. This is frustrating in multi-monitor setups where you have one HDR-capable screen alongside one that is not, or where you simply want HDR active only for specific content on a specific display.
+The Windows 10 and 11 Xbox Game Bar shortcut (Win+Alt+B) only toggles HDR globally: enable it and it turns on for every display at once. This is frustrating in multi-monitor setups where one screen is HDR-capable and another is not, or where you only want HDR on a specific display.
 
 Existing tools like *Quick HDR* only support the primary monitor.
 
@@ -13,8 +15,8 @@ Existing tools like *Quick HDR* only support the primary monitor.
 - Sits quietly in the system tray
 - Detects all HDR-capable monitors on your system
 - Lets you toggle HDR independently on each display with a single click
-- Left-click tray icon → opens the monitor panel
-- Right-click tray icon → opens a compact quick-access menu
+- Follows HDR changes made elsewhere (Win+Alt+B, Settings, plugging monitors in or out)
+- Tray tooltip lists each display and its HDR state
 
 ## Requirements
 
@@ -23,17 +25,29 @@ Existing tools like *Quick HDR* only support the primary monitor.
 
 ## Usage
 
-Download `HDRToggler.zip` from the [latest release](https://github.com/GiulioSamp/HDRToggler/releases/latest), unzip it and run `HDRToggler.exe`. The build is self-contained, so no .NET install is needed. The monitor panel opens immediately on launch.
+Download `HDRToggler.zip` from the [latest release](https://github.com/GiulioSamp/HDRToggler/releases/latest), unzip it and run `HDRToggler.exe`. Nothing to install. The panel opens immediately on launch.
 
 | Action | Result |
 |---|---|
-| Double-click exe | Opens the monitor panel |
-| Left-click tray icon | Opens the monitor panel |
-| Click a monitor box | Toggles HDR on that display |
-| Right-click tray icon | Opens the quick-access menu |
-| Exit (from menu) | Closes the app |
+| Run the exe | Opens the panel (or shows it, if already running) |
+| Left-click the tray icon | Opens or closes the panel |
+| Click a monitor card | Toggles HDR on that display |
+| Tab / arrow keys, Space or Enter | Move between cards and toggle |
+| Collapse button, Esc or click elsewhere | Collapses the panel back to the tray |
+| Right-click the tray icon | Menu with Open panel and Quit |
+
+## Building
+
+Requires the Rust MSVC toolchain and the Windows SDK (for `rc.exe`).
+
+```
+cargo build --release
+```
+
+The exe lands in `target\release\HDRToggler.exe`.
 
 ## Stack
 
-- C# / WPF / .NET 10
+- Rust, [`windows`](https://crates.io/crates/windows) crate
+- Raw Win32 window and owner-drawn buttons, painted with GDI+
 - Win32 `DisplayConfig` API (`DisplayConfigGetDeviceInfo` / `DisplayConfigSetDeviceInfo`)
