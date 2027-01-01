@@ -135,7 +135,11 @@ fn main() {
         }));
 
         add_tray_icon();
-        show_panel(None);
+        // Starts in the tray; pass --panel to open the panel on launch.
+        refresh();
+        if std::env::args().any(|a| a == "--panel") {
+            show_panel(None);
+        }
 
         let mut msg = MSG::default();
         loop {

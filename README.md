@@ -25,11 +25,12 @@ Existing tools like *Quick HDR* only support the primary monitor.
 
 ## Usage
 
-Download `HDRToggler.zip` from the [latest release](https://github.com/GiulioSamp/HDRToggler/releases/latest), unzip it and run `HDRToggler.exe`. Nothing to install. The panel opens immediately on launch.
+Download `HDRToggler.zip` from the [latest release](https://github.com/GiulioSamp/HDRToggler/releases/latest), unzip it and run `HDRToggler.exe`. Nothing to install. The app starts in the system tray; left-click the icon to open the panel. Launch with `--panel` to open the panel immediately.
 
 | Action | Result |
 |---|---|
-| Run the exe | Opens the panel (or shows it, if already running) |
+| Run the exe | Starts in the system tray (or shows the panel, if already running) |
+| Run with `--panel` | Opens the panel immediately |
 | Left-click the tray icon | Opens or closes the panel |
 | Click a monitor card | Toggles HDR on that display |
 | Tab / arrow keys, Space or Enter | Move between cards and toggle |
